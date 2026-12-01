@@ -86,12 +86,13 @@ class TestTier(unittest.TestCase):
                          30_000_000_000, 1_073_000_000_000_000)
         self.assertEqual(c.tier_at(len(c.trades) - 1), 0)
 
-    def test_probe_tier_at_80pct(self):
+    def test_probe_tier_at_75pct(self):
         c = make_coin_with_dip()
-        # lift the dip price to 78% of the high: rewrite last trades' vsol
+        # lift the dip price to 74% of the high (v10 probe bar is <= 75%):
+        # rewrite last trades' vsol
         for i in range(len(c.trades) - 10, len(c.trades)):
             t = c.trades[i]
-            c.trades[i] = (t[0], t[1], t[2], t[3], 39_000_000_000, t[5])
+            c.trades[i] = (t[0], t[1], t[2], t[3], 37_000_000_000, t[5])
         self.assertEqual(c.tier_at(len(c.trades) - 1), 20)
 
     def test_filler_tier_at_90pct(self):

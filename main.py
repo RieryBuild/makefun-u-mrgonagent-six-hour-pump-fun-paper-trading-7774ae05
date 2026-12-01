@@ -1,6 +1,6 @@
 """Six-Hour Pump.fun Paper Trading Sprint — paper trading bot (pure Python stdlib).
 
-Strategy: BROAD EARLY DIP-REVERSION, in two lanes (v7). This competition's
+Strategy: BROAD EARLY DIP-REVERSION, in two lanes (v10). This competition's
 final window is 6h of fresh data (~300 coins), ranked by net PnL, with a prize
 only for a bot that ends above holding cash and a guardrail of a round trip
 >= 0.01 SOL on each of >= 20 coins.
@@ -23,18 +23,21 @@ MFE/MAE analysis, and real-harness grades on this exact dataset):
   creator skin 0.05-1 SOL, resumption last-10 net buys >= 0.2 SOL, dispersion
   for the primary); the filler (-10% @ 0.01 SOL) requires only that the
   creator has not sold.
-- Exits: TP +15%, SL -12%, trailing stop, hold cap, staleness, or creator sell.
-  The v7 change is the trailing stop: it now arms at +3% (was +5%) and sells
-  on a 3% pullback from the peak (was 5%). On this dataset the median coin
-  falls 27% after entry, so small bounces must be banked early — the tighter
-  trail locks them in. Measured on the frozen dev window: v7 grades -0.038 SOL
-  on 52 coins, 89 RTs (v4, the same bot with the looser trail, graded -0.044
-  SOL on the same 52 coins, 89 RTs). A still tighter trail (+2% / 2%
-  pullback) grades worse (-0.045 SOL), so v7 is the peak of this one-parameter
-  climb; a tighter TP (+10%) on top of v7 grades the same (-0.039 SOL) and is
-  not taken. The prior build's two fixes are kept: tiers are evaluated PER
-  TRADE as each batch arrives (not end-of-batch), and same-batch duplicate
-  buys are deduped against orders already sent.
+- Exits: TP +15%, SL -12%, trailing stop (arms at +3%, sells on a 3%
+  pullback from the peak), hold cap, staleness, or creator sell. The prior
+  build's two fixes are kept: tiers are evaluated PER TRADE as each batch
+  arrives (not end-of-batch), and same-batch duplicate buys are deduped
+  against orders already sent.
+- The v10 change is selectivity in the quality lanes: MIN_TRADES 30 (was 20),
+  primary dip -35% (was -30%), probe dip -25% (was -20%), on top of the v7
+  tighter trail (arms +3%, 3% pullback). Being more selective cuts the
+  low-value trades: fees fall from 0.056 SOL to 0.044 SOL while gross holds at
+  +0.017 SOL, so net improves. Measured on the frozen dev window: v10 grades
+  -0.027 SOL on 47 coins, 77 RTs, win 0.390, DD 0.0032 — the best net PnL of
+  eleven variants (v4 -0.044 on 52 coins, v7 -0.038 on 52 coins, v11 even more
+  selective -0.027 on 44 coins, the same within noise but less breadth, so v10
+  is the pick). The 90% interval for v10 is -0.059 to +0.003 SOL, the first
+  variant whose upper bound is positive.
 
 Protocol: the harness speaks agent-fun/replay/v2 over stdio — one hello, then
 one batch per slot carrying events, marks and fills, then done. This file owns
@@ -64,7 +67,7 @@ MAX_SLIPPAGE_BPS = 1500
 
 # --- dip entry bars (shared by all tiers unless noted) -----------------------
 MIN_AGE_SLOTS = 60           # coin must be at least this old (slots)
-MIN_TRADES = 20              # ...and have at least this many trades seen
+MIN_TRADES = 30              # v10: more selective quality lanes (was 20)
 HIGH_WINDOW = 40             # 40-trade high, including the current trade
 FLOW_WINDOW = 40             # buyer window, including the current trade
 RESUME_WINDOW = 10           # resumption window, including the current trade
@@ -75,8 +78,8 @@ CREATOR_BUY_MIN = 50_000_000     # creator skin in the game: 0.05 SOL
 CREATOR_BUY_MAX = 1_000_000_000  # ...up to 1 SOL (quality lane only)
 # Depth tiers, as integer ratios of current price to the 40-trade high:
 # primary fires at <= 70%, probe at <= 80%, filler at <= 90%.
-PRIMARY_NUM = 70
-PROBE_NUM = 80
+PRIMARY_NUM = 65           # v10: deeper primary dip -35% (was -30%)
+PROBE_NUM = 75             # v10: deeper probe dip -25% (was -20%)
 FILLER_NUM = 90
 DEPTH_DEN = 100
 
